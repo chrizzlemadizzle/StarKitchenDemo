@@ -42,3 +42,31 @@ From the project root:
   dotnet restore
   dotnet build
   dotnet run
+```
+If you want to run the EXE directly (keeps your terminal free):
+```powershell 
+.\bin\Debug\net8.0-windows\StarKitchenDemo.exe
+```
+## Using the app
+- Printer IP/Host → enter your SP742 IP (e.g., 192.168.1.50) → Connect.
+- You should see Connected and a green dot when online.
+- Beep: Will only be audible if your printer has an internal beeper or you have an external DK buzzer/drawer connected.
+(We also send a drawer pulse to trigger external buzzers.
+- Cut: Cuts the paper immediately.
+- Endless News: Set an RSS URL (e.g., BBC News feed).
+- Endless $ Image (Logo): Use Star’s utility to store your image into Logo Slot 1 (printer NV memory).
+- Auto-cut after each item.
+- Rhythm (experimental): Legend: X = impact (print "*"), F = feed 1 line, C = cut, D = drawer pulse (buzzer), -/space = rest.
+
+## Installing dependencies manually (if you ever need to)
+```powershell
+dotnet add package StarMicronics.StarIO.Desktop --version 2.12.0
+dotnet add package StarMicronics.StarIOExtension.Desktop --version 1.10.0
+dotnet add package System.ServiceModel.Syndication --version 9.0.9
+dotnet add package System.Threading.Channels --version 9.0.9
+```
+
+## Create a distributable build (folder):
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained false
+```
