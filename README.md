@@ -25,3 +25,20 @@ shows **online/offline** status, and includes a fun **rhythm** mode that “play
 - **.NET 8 SDK** (CLI + runtime) — verify with:
   ```powershell
   dotnet --version
+- Star SP742 (SP700 series) connected to your LAN with a static IP
+- Optional: an external DK buzzer or cash drawer on the RJ-11/RJ-12 DK port (many SP742 units have no internal buzzer)
+
+NuGet dependencies (already in the project)
+- StarMicronics.StarIO.Desktop 2.12.0
+- StarMicronics.StarIOExtension.Desktop 1.10.0
+- System.ServiceModel.Syndication 9.0.9
+- System.Threading.Channels **9.0.9`
+
+You may see NU1701 warnings because the Star packages target .NET Framework. They work fine with net8.0-windows.
+
+##Build & Run (VS Code or PowerShell)
+From the project root:
+  ```powershell
+  dotnet restore
+  dotnet build
+  dotnet run
