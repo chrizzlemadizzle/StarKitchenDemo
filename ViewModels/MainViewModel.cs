@@ -14,6 +14,8 @@ namespace StarKitchenDemo
     private readonly PrinterService _printer;
     private readonly Channel<PrintJob> _jobs = Channel.CreateUnbounded<PrintJob>();
     private readonly NewsFetcher _news;
+    private readonly GuardianNewsFetcher _guardian;
+
     private CancellationTokenSource? _newsCts, _imageCts, _statusCts, _rhythmCts;
     private Task? _jobPump;
 
@@ -22,6 +24,7 @@ namespace StarKitchenDemo
       _printer = new PrinterService(AddLog);
       _printer.UseStarTransport(new StarIODesktopTransport(AddLog)); // <-- use real Star transport
       _news = new NewsFetcher(AddLog);
+      _guardian = new GuardianNewsFetcher(AddLog);
 
       ConnectCommand = new AsyncRelayCommand(ConnectAsync);
       DisconnectCommand = new AsyncRelayCommand(DisconnectAsync);
@@ -96,6 +99,18 @@ namespace StarKitchenDemo
       get => _textFilePath;
       set => SetProperty(ref _textFilePath, value ?? string.Empty);
     }
+    private string _guardianApiKey = "";
+    public string GuardianApiKey { get => _guardianApiKey; set => SetProperty(ref _guardianApiKey, value ?? ""); }
+
+    private string _guardianSection = "world"; // optional; empty = all sections
+    public string GuardianSection { get => _guardianSection; set => SetProperty(ref _guardianSection, value ?? ""); }
+
+    private DateTime _randomFrom = new DateTime(2024, 7, 1);
+    public DateTime RandomFrom { get => _randomFrom; set => SetProperty(ref _randomFrom, value); }
+
+    private DateTime _randomTo = DateTime.Today;
+    public DateTime RandomTo { get => _randomTo; set => SetProperty(ref _randomTo, value); }
+
 
     // Commands
     public IAsyncCommand ConnectCommand { get; }
@@ -312,41 +327,41 @@ private async Task PrintTextFileOnceAsync()
       _newsCts = new CancellationTokenSource();
       var token = _newsCts.Token;
 
-      AddLog("News stream ON.");
-      _ = Task.Run(async () =>
-      {
-        var seen = new LimitedSet<string>(capacity: 200);
-        while (!token.IsCancellationRequested)
-        {
-          try
-          {
-            var items = await _news.FetchHeadlinesAsync(RssUrl, seen, maxItems: 5);
-            foreach (var item in items)
-            {
+      AddLog("Guardian news stream ON.");
+      _ = Task.Run(async () => {
+        while (!token.IsCancellationRequested) {
+          try {
+            // If no API key is set, you could fallback to your old RSS here. For now, require a key.
+            if (string.IsNullOrWhiteSpace(GuardianApiKey)) {
+              AddLog("Guardian API key is empty. Set 'GuardianApiKey' to enable Guardian random news.");
+            } else {
+             var items = await _guardian.FetchRandomDayAsync(
+              apiKey: GuardianApiKey,
+              fromDate: RandomFrom,
+              toDate: RandomTo,
+              section: string.IsNullOrWhiteSpace(GuardianSection) ? null : GuardianSection,
+              maxItems: 5,
+              maxTries: 5,
+              token: token);
+
+            foreach (var it in items) {
+              var summary = string.IsNullOrWhiteSpace(it.TrailText) ? "" : StripHtml(it.TrailText!);
               var formatted =
-      $@"*** {item.Title} ***
-      {item.PubDate:yyyy-MM-dd HH:mm}
-      {item.Summary}";
-              await _jobs.Writer.WriteAsync(PrintJob.FromText(formatted, bold: true), token);
+      $@"*** {it.WebTitle} ***
+      {it.WebPublicationDate:yyyy-MM-dd HH:mm}
+      {summary}";
+                await _jobs.Writer.WriteAsync(PrintJob.FromText(formatted, bold:true), token);
+              }
             }
           }
-          catch (OperationCanceledException)
-          {
-            break;
-          }
-          catch (Exception ex)
-          {
-            AddLog("News error: " + ex.Message);
-          }
-
-          try
-          {
-            await Task.Delay(TimeSpan.FromSeconds(Math.Max(5, NewsIntervalSeconds)), token);
-          }
           catch (OperationCanceledException) { break; }
+          catch (Exception ex) { AddLog("Guardian news error: " + ex.Message); }
+
+          try {
+            await Task.Delay(TimeSpan.FromSeconds(Math.Max(5, NewsIntervalSeconds)), token);
+          } catch (OperationCanceledException) { break; }
         }
       }, token);
-
       return Task.CompletedTask;
     }
 
@@ -430,6 +445,13 @@ private async Task PrintTextFileOnceAsync()
       }, token);
 
       return Task.CompletedTask;
+    }
+
+    private static string StripHtml(string html)
+    {
+      if (string.IsNullOrEmpty(html)) return "";
+        var noTags = System.Text.RegularExpressions.Regex.Replace(html, "<.*?>", string.Empty);
+      return System.Net.WebUtility.HtmlDecode(noTags).Trim();
     }
   }
 }

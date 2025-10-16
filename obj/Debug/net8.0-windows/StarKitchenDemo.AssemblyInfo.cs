@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("StarKitchenDemo")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+90dd92f352ac6915a3e0163aaa38860e44d515ec")]
 [assembly: System.Reflection.AssemblyProductAttribute("StarKitchenDemo")]
 [assembly: System.Reflection.AssemblyTitleAttribute("StarKitchenDemo")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

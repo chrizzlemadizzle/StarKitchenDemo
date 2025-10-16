@@ -28,6 +28,7 @@ C:\Users\chris\Projekte\JazztageLabor\FUGAZI\StarKitchenDemo\obj\Debug\net8.0-wi
 C:\Users\chris\Projekte\JazztageLabor\FUGAZI\StarKitchenDemo\obj\Debug\net8.0-windows\StarKitchenDemo.AssemblyInfoInputs.cache
 C:\Users\chris\Projekte\JazztageLabor\FUGAZI\StarKitchenDemo\obj\Debug\net8.0-windows\StarKitchenDemo.AssemblyInfo.cs
 C:\Users\chris\Projekte\JazztageLabor\FUGAZI\StarKitchenDemo\obj\Debug\net8.0-windows\StarKitchenDemo.csproj.CoreCompileInputs.cache
+C:\Users\chris\Projekte\JazztageLabor\FUGAZI\StarKitchenDemo\obj\Debug\net8.0-windows\StarKitchenDemo.sourcelink.json
 C:\Users\chris\Projekte\JazztageLabor\FUGAZI\StarKitchenDemo\obj\Debug\net8.0-windows\StarKitc.B310D936.Up2Date
 C:\Users\chris\Projekte\JazztageLabor\FUGAZI\StarKitchenDemo\obj\Debug\net8.0-windows\StarKitchenDemo.dll
 C:\Users\chris\Projekte\JazztageLabor\FUGAZI\StarKitchenDemo\obj\Debug\net8.0-windows\refint\StarKitchenDemo.dll

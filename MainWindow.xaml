@@ -48,6 +48,21 @@
               </StackPanel>
             </StackPanel>
           </Border>
+          
+          <Border Padding="12" Margin="0,0,12,12" BorderBrush="#DDD" BorderThickness="1" CornerRadius="8" Width="340">
+            <StackPanel>
+              <TextBlock Text="Guardian Settings" FontWeight="Bold" Margin="0,0,0,8"/>
+              <TextBlock Text="API Key"/>
+              <PasswordBox x:Name="GuardianKeyBox" PasswordChar="●" Margin="0,2,0,6"/>
+              <TextBlock Text="Section (optional)" />
+              <TextBox Text="{Binding GuardianSection}" Margin="0,2,0,6" />
+              <TextBlock Text="Random date range" />
+              <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                <DatePicker SelectedDate="{Binding RandomFrom}" Width="150"/>
+                <DatePicker SelectedDate="{Binding RandomTo}"   Width="150" Margin="8,0,0,0"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
 
           <!-- IMAGE card -->
           <Border Padding="12" Margin="0,0,12,12" BorderBrush="#DDD" BorderThickness="1" CornerRadius="8" Width="340">
