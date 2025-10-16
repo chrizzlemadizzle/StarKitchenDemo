@@ -7,23 +7,28 @@ using StarKitchenDemo.Printing;
 using StarKitchenDemo.Services;
 using StarKitchenDemo.Util;
 
-namespace StarKitchenDemo {
-  public class MainViewModel : ObservableObject {
+namespace StarKitchenDemo
+{
+  public class MainViewModel : ObservableObject
+  {
     private readonly PrinterService _printer;
     private readonly Channel<PrintJob> _jobs = Channel.CreateUnbounded<PrintJob>();
     private readonly NewsFetcher _news;
     private CancellationTokenSource? _newsCts, _imageCts, _statusCts, _rhythmCts;
     private Task? _jobPump;
 
-    public MainViewModel() {
+    public MainViewModel()
+    {
       _printer = new PrinterService(AddLog);
       _printer.UseStarTransport(new StarIODesktopTransport(AddLog)); // <-- use real Star transport
       _news = new NewsFetcher(AddLog);
 
-      ConnectCommand    = new AsyncRelayCommand(ConnectAsync);
+      ConnectCommand = new AsyncRelayCommand(ConnectAsync);
       DisconnectCommand = new AsyncRelayCommand(DisconnectAsync);
-      BeepCommand       = new AsyncRelayCommand(async () => await _jobs.Writer.WriteAsync(PrintJob.Beep()));
-      CutCommand        = new AsyncRelayCommand(async () => await _jobs.Writer.WriteAsync(PrintJob.Cut()));
+      BeepCommand = new AsyncRelayCommand(async () => await _jobs.Writer.WriteAsync(PrintJob.Beep()));
+      CutCommand = new AsyncRelayCommand(async () => await _jobs.Writer.WriteAsync(PrintJob.Cut()));
+      PrintTextFileCommand = new AsyncRelayCommand(PrintTextFileOnceAsync);
+      BrowseTextFileCommand = new AsyncRelayCommand(BrowseTextFileAsync);
 
       PrinterHost = "192.168.1.42"; // change to your printer IP
       RssUrl = "https://feeds.bbci.co.uk/news/rss.xml";
@@ -32,7 +37,7 @@ namespace StarKitchenDemo {
       LogoSlot = 1;
       ConnectionStatus = "Disconnected";
       AutoCutEnabled = false;   // start OFF as you asked
-      CutFeedLines   = 4;       // 3–6 lines is a good kitchen value
+      CutFeedLines = 4;       // 3–6 lines is a good kitchen value
 
       _jobPump = Task.Run(PumpJobsAsync);
     }
@@ -54,7 +59,8 @@ namespace StarKitchenDemo {
     public int NewsIntervalSeconds { get => _newsIntervalSeconds; set => SetProperty(ref _newsIntervalSeconds, value); }
 
     private bool _streamNewsEnabled;
-    public bool StreamNewsEnabled {
+    public bool StreamNewsEnabled
+    {
       get => _streamNewsEnabled;
       set { if (SetProperty(ref _streamNewsEnabled, value)) _ = ToggleNewsAsync(value); }
     }
@@ -84,49 +90,69 @@ namespace StarKitchenDemo {
 
     private string _rhythmPattern = "X.-F X..-"; // spaces allowed; any chars not recognized = rest
     public string RhythmPattern { get => _rhythmPattern; set => SetProperty(ref _rhythmPattern, value); }
+    private string _textFilePath = string.Empty;
+    public string TextFilePath
+    {
+      get => _textFilePath;
+      set => SetProperty(ref _textFilePath, value ?? string.Empty);
+    }
 
     // Commands
     public IAsyncCommand ConnectCommand { get; }
     public IAsyncCommand DisconnectCommand { get; }
     public IAsyncCommand BeepCommand { get; }
     public IAsyncCommand CutCommand { get; }
+    public AsyncRelayCommand PrintTextFileCommand { get; }
+    public AsyncRelayCommand BrowseTextFileCommand { get; }
+
 
     // Log
     private readonly StringBuilder _log = new();
     public string Log => _log.ToString();
-    private void AddLog(string line) {
-      App.Current.Dispatcher.Invoke(() => {
+    private void AddLog(string line)
+    {
+      App.Current.Dispatcher.Invoke(() =>
+      {
         _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] {line}");
         OnPropertyChanged(nameof(Log));
       });
     }
 
     // Connect / Disconnect + status poll
-    private async Task ConnectAsync() {
-      try {
+    private async Task ConnectAsync()
+    {
+      try
+      {
         await _printer.ConnectAsync(PrinterHost);
         ConnectionStatus = "Connected";
         AddLog("Connected.");
 
         _statusCts?.Cancel();
         _statusCts = new CancellationTokenSource();
-        _ = Task.Run(async () => {
-          while (!_statusCts.IsCancellationRequested) {
-            try {
+        _ = Task.Run(async () =>
+        {
+          while (!_statusCts.IsCancellationRequested)
+          {
+            try
+            {
               var online = await _printer.GetOnlineAsync();
               if (IsOnline != online) IsOnline = online;
-            } catch { IsOnline = false; }
+            }
+            catch { IsOnline = false; }
             await Task.Delay(1000, _statusCts.Token);
           }
         }, _statusCts.Token);
-      } catch (Exception ex) {
+      }
+      catch (Exception ex)
+      {
         ConnectionStatus = "Disconnected";
         IsOnline = false;
         AddLog("Connect failed: " + ex.Message);
       }
     }
 
-    private async Task DisconnectAsync() {
+    private async Task DisconnectAsync()
+    {
       _statusCts?.Cancel();
       _newsCts?.Cancel();
       _imageCts?.Cancel();
@@ -135,15 +161,117 @@ namespace StarKitchenDemo {
       IsOnline = false;
       AddLog("Disconnected.");
     }
+    private async Task BrowseTextFileAsync()
+{
+  try {
+    var dlg = new Microsoft.Win32.OpenFileDialog {
+      Title = "Select a text file",
+      Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*",
+      Multiselect = false,
+      CheckFileExists = true
+    };
+
+    // start in the folder already typed, if any
+    try {
+      if (!string.IsNullOrWhiteSpace(TextFilePath)) {
+        dlg.InitialDirectory = System.IO.Path.GetDirectoryName(TextFilePath);
+        dlg.FileName = System.IO.Path.GetFileName(TextFilePath);
+      }
+    } catch { /* ignore bad paths */ }
+
+    var ok = dlg.ShowDialog();
+    if (ok == true) {
+      TextFilePath = dlg.FileName;
+      AddLog($"TXT path set: {System.IO.Path.GetFileName(TextFilePath)}");
+    }
+  }
+  catch (Exception ex) {
+    AddLog("Browse TXT error: " + ex.Message);
+  }
+}
+
+private async Task PrintTextFileOnceAsync()
+{
+  try {
+    string path = TextFilePath;
+
+    // Ask if empty
+    if (string.IsNullOrWhiteSpace(path)) {
+      var dlg = new Microsoft.Win32.OpenFileDialog {
+        Title = "Select a text file to print",
+        Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*",
+        Multiselect = false,
+        CheckFileExists = true
+      };
+      var ok = dlg.ShowDialog();
+      if (ok == true) {
+        path = dlg.FileName;
+        TextFilePath = path; // remember in the field
+      } else {
+        AddLog("Print TXT: cancelled.");
+        return;
+      }
+    }
+
+    if (!System.IO.File.Exists(path)) {
+      AddLog($"Print TXT: file not found: {path}");
+      return;
+    }
+
+    // Read text (UTF-8 first, then ANSI fallback)
+    string text;
+    try {
+      text = await System.IO.File.ReadAllTextAsync(path, System.Text.Encoding.UTF8);
+    } catch {
+      text = await System.IO.File.ReadAllTextAsync(path);
+    }
+
+    if (string.IsNullOrEmpty(text)) {
+      AddLog($"Print TXT: '{System.IO.Path.GetFileName(path)}' is empty.");
+      return;
+    }
+
+    // Normalize newlines
+    text = text.Replace("\r\n", "\n").Replace("\r", "\n");
+
+    AddLog($"Printing TXT once: {System.IO.Path.GetFileName(path)} ({text.Length} chars)");
+
+    // Send in small chunks directly, so we only cut at the very end
+    const int CHUNK = 2000;
+    int offset = 0;
+    while (offset < text.Length) {
+      int len = Math.Min(CHUNK, text.Length - offset);
+      string part = text.Substring(offset, len);
+      offset += len;
+
+      await _printer.PrintTextAsync(part);
+    }
+
+    if (AutoCutEnabled) {
+      await _printer.FeedLinesAsync(CutFeedLines);
+      await _printer.CutAsync();
+    }
+
+    AddLog("Print TXT: done.");
+  }
+  catch (Exception ex) {
+    AddLog("Print TXT error: " + ex.Message);
+  }
+}
 
     // Job pump
-    private async Task PumpJobsAsync() {
-      await foreach (var job in _jobs.Reader.ReadAllAsync()) {
-        try {
-          switch (job.Type) {
+    private async Task PumpJobsAsync()
+    {
+      await foreach (var job in _jobs.Reader.ReadAllAsync())
+      {
+        try
+        {
+          switch (job.Type)
+          {
             case PrintJobType.Text:
               await _printer.PrintTextAsync(job.Text!, job.Bold, job.DoubleHeight);
-              if (AutoCutEnabled) {
+              if (AutoCutEnabled)
+              {
                 await _printer.FeedLinesAsync(CutFeedLines);  // push paper past last line
                 await _printer.CutAsync();
               }
@@ -151,7 +279,8 @@ namespace StarKitchenDemo {
 
             case PrintJobType.Logo:
               await _printer.PrintLogoAsync(job.LogoSlot);
-              if (AutoCutEnabled) {
+              if (AutoCutEnabled)
+              {
                 await _printer.FeedLinesAsync(CutFeedLines);
                 await _printer.CutAsync();
               }
@@ -163,14 +292,17 @@ namespace StarKitchenDemo {
               await _printer.CutAsync();
               break;
           }
-        } catch (Exception ex) {
+        }
+        catch (Exception ex)
+        {
           AddLog("Print error: " + ex.Message);
         }
       }
     }
 
     // Toggles (stop immediately when unchecked)
-    private Task ToggleNewsAsync(bool on) {
+    private Task ToggleNewsAsync(bool on)
+    {
       var old = Interlocked.Exchange(ref _newsCts, null); // atomically take the old CTS (if any)
       try { old?.Cancel(); } catch { /* ignore */ }
       old?.Dispose();
@@ -181,34 +313,45 @@ namespace StarKitchenDemo {
       var token = _newsCts.Token;
 
       AddLog("News stream ON.");
-      _ = Task.Run(async () => {
+      _ = Task.Run(async () =>
+      {
         var seen = new LimitedSet<string>(capacity: 200);
-        while (!token.IsCancellationRequested) {
-          try {
+        while (!token.IsCancellationRequested)
+        {
+          try
+          {
             var items = await _news.FetchHeadlinesAsync(RssUrl, seen, maxItems: 5);
-            foreach (var item in items) {
+            foreach (var item in items)
+            {
               var formatted =
       $@"*** {item.Title} ***
       {item.PubDate:yyyy-MM-dd HH:mm}
       {item.Summary}";
-            await _jobs.Writer.WriteAsync(PrintJob.FromText(formatted, bold:true), token);
+              await _jobs.Writer.WriteAsync(PrintJob.FromText(formatted, bold: true), token);
+            }
           }
-        } catch (OperationCanceledException) {
-          break;
-        } catch (Exception ex) {
-          AddLog("News error: " + ex.Message);
+          catch (OperationCanceledException)
+          {
+            break;
+          }
+          catch (Exception ex)
+          {
+            AddLog("News error: " + ex.Message);
+          }
+
+          try
+          {
+            await Task.Delay(TimeSpan.FromSeconds(Math.Max(5, NewsIntervalSeconds)), token);
+          }
+          catch (OperationCanceledException) { break; }
         }
+      }, token);
 
-        try {
-          await Task.Delay(TimeSpan.FromSeconds(Math.Max(5, NewsIntervalSeconds)), token);
-        } catch (OperationCanceledException) { break; }
-      }
-    }, token);
+      return Task.CompletedTask;
+    }
 
-  return Task.CompletedTask;
-}
-
-    private Task ToggleImageAsync(bool on) {
+    private Task ToggleImageAsync(bool on)
+    {
       var old = Interlocked.Exchange(ref _imageCts, null);
       try { old?.Cancel(); } catch { }
       old?.Dispose();
@@ -219,19 +362,24 @@ namespace StarKitchenDemo {
       var token = _imageCts.Token;
 
       AddLog("Image stream ON.");
-      _ = Task.Run(async () => {
-        while (!token.IsCancellationRequested) {
-          try {
+      _ = Task.Run(async () =>
+      {
+        while (!token.IsCancellationRequested)
+        {
+          try
+          {
             await _jobs.Writer.WriteAsync(PrintJob.FromLogo(LogoSlot), token);
             await Task.Delay(TimeSpan.FromSeconds(Math.Max(5, ImageIntervalSeconds)), token);
-          } catch (OperationCanceledException) { break; }
+          }
+          catch (OperationCanceledException) { break; }
           catch (Exception ex) { AddLog("Image error: " + ex.Message); }
         }
       }, token);
 
       return Task.CompletedTask;
     }
-    private Task ToggleRhythmAsync(bool on) {
+    private Task ToggleRhythmAsync(bool on)
+    {
       var old = Interlocked.Exchange(ref _rhythmCts, null);
       try { old?.Cancel(); } catch { }
       old?.Dispose();
@@ -242,15 +390,20 @@ namespace StarKitchenDemo {
       var token = _rhythmCts.Token;
       AddLog($"Rhythm ON @ {RhythmBpm} BPM, pattern: \"{RhythmPattern}\"");
 
-      _ = Task.Run(async () => {
+      _ = Task.Run(async () =>
+      {
         var pattern = string.IsNullOrWhiteSpace(RhythmPattern) ? "X" : RhythmPattern;
         var steps = pattern.ToCharArray();
-        while (!token.IsCancellationRequested) {
+        while (!token.IsCancellationRequested)
+        {
           var beatMs = 60000.0 / Math.Max(30, Math.Min(300, RhythmBpm));
-          for (int i = 0; i < steps.Length && !token.IsCancellationRequested; i++) {
+          for (int i = 0; i < steps.Length && !token.IsCancellationRequested; i++)
+          {
             char s = steps[i];
-            try {
-              switch (char.ToUpperInvariant(s)) {
+            try
+            {
+              switch (char.ToUpperInvariant(s))
+              {
                 case 'X': // Impact: print a single mark + newline (audible)
                   await _jobs.Writer.WriteAsync(PrintJob.FromText("*"), token);
                   break;
@@ -266,7 +419,8 @@ namespace StarKitchenDemo {
                 default: // rest
                   break;
               }
-            } catch (OperationCanceledException) { break; } 
+            }
+            catch (OperationCanceledException) { break; }
             catch (Exception ex) { AddLog("Rhythm error: " + ex.Message); }
 
             try { await Task.Delay(TimeSpan.FromMilliseconds(beatMs), token); }
@@ -279,3 +433,4 @@ namespace StarKitchenDemo {
     }
   }
 }
+
